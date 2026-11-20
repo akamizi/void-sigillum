@@ -36,15 +36,27 @@ XBPS_CHROOT_CMD=uchroot
 XBPS_ALLOW_RESTRICTED=yes
 EOF
 
-msg "Bootstrapping masterdir"
-sudo -Eu builder ./xbps-src binary-bootstrap
+# xbps-src cannot cross-build between libcs of the same machine, so musl
+# targets get their own x86_64-musl masterdir.
+host_for() {
+	case "$1" in
+	*-musl) echo x86_64-musl ;;
+	*) echo x86_64 ;;
+	esac
+}
+
+for host in $(for a in $ARCHS; do host_for "$a"; done | sort -u); do
+	msg "Bootstrapping $host masterdir"
+	sudo -Eu builder ./xbps-src -A "$host" binary-bootstrap
+done
 
 for arch in $ARCHS; do
-	msg "Building for $arch"
-	if [ "$arch" = x86_64 ]; then
-		sudo -Eu builder ./xbps-src pkg sigillum
+	host=$(host_for "$arch")
+	msg "Building for $arch (host $host)"
+	if [ "$arch" = "$host" ]; then
+		sudo -Eu builder ./xbps-src -A "$host" pkg sigillum
 	else
-		sudo -Eu builder ./xbps-src -a "$arch" pkg sigillum
+		sudo -Eu builder ./xbps-src -A "$host" -a "$arch" pkg sigillum
 	fi
 done
 
