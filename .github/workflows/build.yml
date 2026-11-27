@@ -22,11 +22,10 @@ concurrency:
 
 jobs:
   build:
-    name: Build and publish
+    name: Build
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
     steps:
       - uses: actions/checkout@v4
 
@@ -72,6 +71,16 @@ jobs:
         with:
           path: public
 
+  # Separate job: deploy-pages does not always see an artifact uploaded
+  # earlier in the same job.
+  deploy:
+    name: Deploy to Pages
+    needs: build
+    if: needs.build.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
-        if: steps.decide.outputs.build == 'true'
         uses: actions/deploy-pages@v4
