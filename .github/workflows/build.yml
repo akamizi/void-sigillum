@@ -21,28 +21,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    name: Check upstream release
+  build:
+    name: Build and publish
     runs-on: ubuntu-latest
-    outputs:
-      updated: ${{ steps.bump.outputs.updated }}
-      build: ${{ steps.decide.outputs.build }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
+      # The bump stays in the working tree and is committed only once the
+      # packages have built: a release that fails to build is retried (and
+      # fails visibly) on every scheduled run until the template is fixed.
       - name: Bump template to latest release
         id: bump
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ci/check-update.sh >> "$GITHUB_OUTPUT"
-
-      - name: Commit update
-        if: steps.bump.outputs.updated != ''
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -am "sigillum: update to ${{ steps.bump.outputs.updated }}"
-          git push
 
       - name: Decide whether to build
         id: decide
@@ -50,23 +45,12 @@ jobs:
           if [ "${{ github.event_name }}" != schedule ] || [ -n "${{ steps.bump.outputs.updated }}" ]; then
             echo build=true >> "$GITHUB_OUTPUT"
           else
+            echo "Nothing new upstream, skipping build."
             echo build=false >> "$GITHUB_OUTPUT"
           fi
 
-  build:
-    name: Build and publish
-    needs: check
-    if: needs.check.outputs.build == 'true'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-
       - name: Build packages and repository
+        if: steps.decide.outputs.build == 'true'
         env:
           XBPS_PRIVKEY: ${{ secrets.XBPS_PRIVKEY }}
         run: |
@@ -75,9 +59,19 @@ jobs:
             ghcr.io/void-linux/void-glibc-full:latest \
             sh /work/ci/entry.sh
 
+      - name: Commit update
+        if: steps.decide.outputs.build == 'true' && steps.bump.outputs.updated != ''
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "sigillum: update to ${{ steps.bump.outputs.updated }}" -- srcpkgs/sigillum/template
+          git push
+
       - uses: actions/upload-pages-artifact@v3
+        if: steps.decide.outputs.build == 'true'
         with:
           path: public
 
       - id: deploy
+        if: steps.decide.outputs.build == 'true'
         uses: actions/deploy-pages@v4

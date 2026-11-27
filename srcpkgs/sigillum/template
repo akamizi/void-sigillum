@@ -3,7 +3,7 @@ pkgname=sigillum
 version=0.2.3
 revision=1
 build_style=python3-pep517
-hostmakedepends="hatchling gettext"
+hostmakedepends="hatchling gettext po4a"
 depends="python3
  python3-gobject
  python3-cryptography
@@ -26,13 +26,17 @@ checksum=56be2c2edfd4c3b582399836dcfb2c94f0f57d229c095d2e02f24cc9eabcd079
 
 post_install() {
 	vlicense LICENSE
-	vman docs/sigillum.1
-	vinstall packaging/flatpak/io.github.sigillum.desktop 644 usr/share/applications
-	vinstall packaging/flatpak/io.github.sigillum.svg 644 usr/share/icons/hicolor/scalable/apps
-	vinstall packaging/flatpak/io.github.sigillum.metainfo.xml 644 usr/share/metainfo
-	for po in po/*.po; do
-		lang=$(basename "$po" .po)
-		vmkdir "usr/share/locale/${lang}/LC_MESSAGES"
-		msgfmt -o "${DESTDIR}/usr/share/locale/${lang}/LC_MESSAGES/sigillum.mo" "$po"
-	done
+	# Upstream Makefiles (also used by the Debian and Fedora packages):
+	# gettext catalogues and the English + translated man pages (po4a).
+	make -C po install DESTDIR="${DESTDIR}" prefix=/usr
+	make -C docs install DESTDIR="${DESTDIR}" prefix=/usr
+	# Desktop entry, icon and AppStream metainfo live under packaging/flatpak
+	# but are not flatpak-specific (0.2.3 renamed the app id from
+	# io.github.sigillum to io.github.piuma.sigillum).
+	local _appid=io.github.piuma.sigillum
+	vinstall packaging/flatpak/${_appid}.desktop 644 usr/share/applications
+	vinstall packaging/flatpak/${_appid}.svg 644 usr/share/icons/hicolor/scalable/apps
+	vinstall packaging/flatpak/${_appid}.metainfo.xml 644 usr/share/metainfo
+	vcompletion completion/bash/sigillum bash
+	vcompletion completion/zsh/_sigillum zsh
 }
