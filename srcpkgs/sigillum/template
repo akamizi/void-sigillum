@@ -1,6 +1,6 @@
 # Template file for 'sigillum'
 pkgname=sigillum
-version=0.2.5
+version=0.3.0
 revision=1
 build_style=python3-pep517
 hostmakedepends="hatchling gettext po4a"
@@ -22,7 +22,7 @@ maintainer="Maurizio Cavalletti <maurizio@akabit.it>"
 license="GPL-3.0-or-later"
 homepage="https://github.com/piuma/sigillum"
 distfiles="https://github.com/piuma/sigillum/archive/refs/tags/v${version}.tar.gz"
-checksum=3305f81ec9541f42ffcb6208cf974aeb57df1fff3b3ee9846ab8c2e3003cbe0a
+checksum=21619bfb533c57d153942fe40af5179e45da849de84839b529b1c5fa8745ab8a
 
 post_install() {
 	vlicense LICENSE
